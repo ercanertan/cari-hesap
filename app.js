@@ -43,7 +43,53 @@
     try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? def : v; }
     catch { return def; }
   }
-  function save(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
+  let depoUyarildi = false;
+  // Veri kaydedilemediğinde (gizli sekme / dolu depo) kullanıcıyı bir kez uyar.
+  function depoHatasi() {
+    if (depoUyarildi) return;
+    depoUyarildi = true;
+    toast("⚠️ Veriler kaydedilemedi!");
+    alert(
+      "⚠️ Veriler bu cihaza kaydedilemiyor!\n\n" +
+      "Olası nedenler:\n" +
+      "• Gizli (Private) sekmedesiniz — sekmeyi kapatınca tüm veriler silinir.\n" +
+      "• Cihazın depolama alanı dolu.\n\n" +
+      "Kalıcı çözüm: Uygulamayı NORMAL bir sekmede açın, sonra\n" +
+      "Paylaş → \"Ana Ekrana Ekle\" ile ana ekrana ekleyin ve her zaman\n" +
+      "o simgeden açın. Böylece verileriniz silinmez.\n\n" +
+      "Şimdilik kaybolmaması için Ayarlar → \"Yedek dosyası (JSON) indir\" yapın."
+    );
+  }
+
+  function save(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+      return true;
+    } catch (e) {
+      depoHatasi();
+      return false;
+    }
+  }
+
+  // Tarayıcının depolamayı kalıcı (7 günde / yer açılınca silinmeyen) işaretlemesini iste.
+  async function kaliciDepoIste() {
+    try {
+      if (navigator.storage && navigator.storage.persist) {
+        const zaten = await navigator.storage.persisted();
+        if (!zaten) await navigator.storage.persist();
+      }
+    } catch (e) { /* desteklenmiyorsa sorun değil */ }
+  }
+
+  // Depoya yazma çalışıyor mu? (Gizli sekmede genelde başarısız olur.)
+  function depoCalisiyorMu() {
+    try {
+      const k = "__cari_depo_testi__";
+      localStorage.setItem(k, "1");
+      localStorage.removeItem(k);
+      return true;
+    } catch (e) { return false; }
+  }
 
   function getCariler() { return load(LS_CARI, []); }
   function setCariler(arr) { save(LS_CARI, arr); }
@@ -877,10 +923,13 @@
 
   // ---- Başlat ----
   function init() {
+    kaliciDepoIste(); // depolamayı kalıcı işaretlemeyi dene (beklemeden)
     getGruplar();
     getKategoriler();
     bind();
     showView("ozet");
+    // Gizli sekme vb. durumda baştan uyar (kullanıcı veri girmeden önce).
+    if (!depoCalisiyorMu()) setTimeout(depoHatasi, 400);
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () =>
         navigator.serviceWorker.register("./service-worker.js").catch(() => {}));
