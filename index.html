@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d9488" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Cari Hesap" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>Cari Hesap Defteri</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --brand: #0d9488;
+      --brand-dark: #0f766e;
+      --danger: #dc2626;
+      --ok: #16a34a;
+      --shadow: 0 1px 3px rgba(15, 23, 42, .08), 0 1px 2px rgba(15, 23, 42, .04);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.4;
+      padding-bottom: calc(72px + env(safe-area-inset-bottom));
+    }
+    header {
+      background: var(--brand);
+      color: #fff;
+      padding: calc(16px + env(safe-area-inset-top)) 16px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    header h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: .2px; }
+    header p { margin: 2px 0 0; font-size: 13px; opacity: .85; }
+    header .back { background: rgba(255,255,255,.2); border: none; color: #fff; font-size: 14px; font-weight: 600; padding: 6px 12px; border-radius: 9px; cursor: pointer; margin-bottom: 8px; display: none; }
+    header .back.show { display: inline-block; }
+
+    main { padding: 16px; max-width: 720px; margin: 0 auto; }
+    .view { display: none; }
+    .view.active { display: block; animation: fade .2s ease; }
+    @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 15px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .4px; }
+
+    .big-total { font-size: 30px; font-weight: 800; letter-spacing: -.5px; }
+    .big-total small { font-size: 14px; font-weight: 600; color: var(--muted); display: block; margin-bottom: 2px; }
+
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .stat { background: var(--card); border-radius: 14px; padding: 14px; box-shadow: var(--shadow); }
+    .stat .label { font-size: 12px; color: var(--muted); }
+    .stat .value { font-size: 20px; font-weight: 700; margin-top: 2px; }
+
+    /* Lists */
+    .row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px 4px; border-bottom: 1px solid var(--line);
+    }
+    .row:last-child { border-bottom: none; }
+    .row.tap { cursor: pointer; }
+    .row.tap:active { background: #f8fafc; }
+    .row .dot { width: 38px; height: 38px; border-radius: 11px; flex: none; display: grid; place-items: center; font-size: 18px; background: #eef2ff; }
+    .row .mid { flex: 1; min-width: 0; }
+    .row .mid .t { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .row .mid .s { font-size: 12px; color: var(--muted); }
+    .row .amt { font-weight: 700; font-size: 15px; white-space: nowrap; text-align: right; }
+    .row .amt .sub { font-size: 11px; font-weight: 600; color: var(--muted); display: block; }
+    .row .acts { display: flex; gap: 6px; }
+    .icon-btn { border: none; background: #f1f5f9; color: var(--muted); width: 32px; height: 32px; border-radius: 9px; font-size: 15px; cursor: pointer; }
+    .icon-btn:active { background: #e2e8f0; }
+
+    .empty { text-align: center; color: var(--muted); padding: 32px 12px; font-size: 14px; }
+
+    /* Bars */
+    .bar-item { margin-bottom: 12px; }
+    .bar-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+    .bar-head .b-cat { font-weight: 600; }
+    .bar-head .b-val { color: var(--muted); }
+    .bar-track { background: #eef2ff; border-radius: 8px; height: 12px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--brand); border-radius: 8px; transition: width .4s ease; }
+    .alt-bars { margin: 6px 0 4px 16px; padding-left: 12px; border-left: 2px solid var(--line); }
+    .bar-item.sub { margin-bottom: 8px; }
+    .bar-item.sub:last-child { margin-bottom: 2px; }
+    .bar-item.sub .bar-head { font-size: 12px; color: var(--muted); }
+    .bar-track.sub { height: 8px; background: #f1f5f9; }
+    .bar-fill.sub { background: #5eead4; }
+
+    /* Forms */
+    label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 5px; font-weight: 600; }
+    input, select, textarea {
+      width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 11px;
+      font-size: 16px; background: #fff; color: var(--ink); font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--brand); }
+    textarea { resize: vertical; min-height: 56px; }
+
+    .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .search { margin-bottom: 14px; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border: none; border-radius: 12px; padding: 13px 16px; font-size: 15px; font-weight: 600;
+      cursor: pointer; width: 100%; background: var(--brand); color: #fff;
+    }
+    .btn:active { background: var(--brand-dark); }
+    .btn.secondary { background: #f1f5f9; color: var(--ink); }
+    .btn.danger { background: #fef2f2; color: var(--danger); }
+    .btn.borc { background: var(--danger); } .btn.borc:active { background: #b91c1c; }
+    .btn.alacak { background: var(--ok); } .btn.alacak:active { background: #15803d; }
+    .btn.row-2 { width: auto; }
+    .btn-grid { display: grid; gap: 10px; }
+    .ozet-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+
+    .value.pos, .amt.pos { color: var(--ok); }
+    .value.neg, .amt.neg { color: var(--danger); }
+    .value.borc, .amt.borc { color: var(--danger); }
+    .value.alacak, .amt.alacak { color: var(--ok); }
+
+    .dot.alacak { background: #dcfce7; }
+    .dot.borc { background: #fee2e2; }
+
+    /* Segmented toggle */
+    .seg { display: flex; background: #f1f5f9; border-radius: 12px; padding: 4px; gap: 4px; margin-bottom: 4px; }
+    .seg button { flex: 1; border: none; background: none; padding: 11px; border-radius: 9px; font-size: 15px; font-weight: 700; color: var(--muted); cursor: pointer; }
+    .seg button.active[data-tip="alacak"] { background: #fff; color: var(--ok); box-shadow: var(--shadow); }
+    .seg button.active[data-tip="borc"] { background: #fff; color: var(--danger); box-shadow: var(--shadow); }
+    .seg button.active[data-p] { background: #fff; color: var(--brand); box-shadow: var(--shadow); }
+    .seg button.active[data-sub] { background: #fff; color: var(--brand); box-shadow: var(--shadow); }
+    .seg.seg-4 { margin-bottom: 14px; }
+    .seg.seg-4 button { font-size: 13px; padding: 9px 2px; }
+    .seg.seg-2 { margin-bottom: 14px; }
+
+    .kat-grup { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; margin: 16px 0 4px; }
+    .kat-grup:first-child { margin-top: 4px; }
+    .kat-blok { border-bottom: 1px solid var(--line); }
+    .kat-blok:last-child { border-bottom: none; }
+    .kat-blok .row { border-bottom: none; }
+
+    /* Cari kart başlığı */
+    .kart-head { display: flex; align-items: flex-start; gap: 12px; }
+    .kart-head .mid { flex: 1; min-width: 0; }
+    .kart-head .ad { font-size: 20px; font-weight: 800; }
+    .kart-head .meta { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .kart-bakiye { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: baseline; }
+    .kart-bakiye .lbl { font-size: 13px; color: var(--muted); font-weight: 600; }
+    .kart-bakiye .val { font-size: 24px; font-weight: 800; }
+    .kart-iletisim { font-size: 13px; color: var(--muted); margin-top: 8px; line-height: 1.6; }
+
+    /* Aylık tablo (görseldeki gibi) */
+    .aylik-wrap { overflow-x: auto; }
+    table.aylik { width: 100%; border-collapse: collapse; font-size: 14px; }
+    table.aylik th, table.aylik td { padding: 9px 8px; border-bottom: 1px solid var(--line); }
+    table.aylik thead th { font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); text-align: right; }
+    table.aylik thead th.ay { text-align: left; }
+    table.aylik th.borc, table.aylik td.borc { color: var(--danger); }
+    table.aylik th.alacak, table.aylik td.alacak { color: var(--ok); }
+    table.aylik th.bakiye { color: var(--brand); }
+    table.aylik td.ay { text-align: left; font-weight: 600; color: var(--ink); }
+    table.aylik td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    table.aylik td.bos { color: #cbd5e1; }
+    table.aylik tbody tr.dolu td.ay { color: var(--brand-dark); }
+    table.aylik tfoot td { font-weight: 800; border-top: 2px solid var(--ink); border-bottom: none; padding-top: 11px; }
+    table.aylik tfoot td.ay { text-transform: uppercase; letter-spacing: .4px; }
+    .yil-sec { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .yil-sec select { width: auto; flex: none; }
+    .yil-sec .sp { flex: 1; }
+
+    /* FAB */
+    .fab {
+      position: fixed; right: 18px; bottom: calc(84px + env(safe-area-inset-bottom));
+      width: 56px; height: 56px; border-radius: 50%; background: var(--brand); color: #fff;
+      border: none; font-size: 30px; line-height: 1; box-shadow: 0 6px 18px rgba(13,148,136,.4);
+      cursor: pointer; z-index: 20;
+    }
+    .fab:active { background: var(--brand-dark); }
+
+    /* Bottom nav */
+    nav.tabs {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 15;
+      background: #fff; border-top: 1px solid var(--line);
+      display: flex; padding-bottom: env(safe-area-inset-bottom);
+    }
+    nav.tabs button {
+      flex: 1; border: none; background: none; padding: 10px 4px; cursor: pointer;
+      color: var(--muted); font-size: 11px; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    }
+    nav.tabs button .ico { font-size: 21px; }
+    nav.tabs button.active { color: var(--brand); }
+
+    /* Modal */
+    .modal-back {
+      position: fixed; inset: 0; background: rgba(15,23,42,.45); z-index: 30;
+      display: none; align-items: flex-end; justify-content: center;
+    }
+    .modal-back.open { display: flex; }
+    .modal {
+      background: #fff; width: 100%; max-width: 720px; border-radius: 20px 20px 0 0;
+      padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); max-height: 92vh; overflow-y: auto;
+      animation: slideup .22s ease;
+    }
+    @keyframes slideup { from { transform: translateY(100%); } to { transform: none; } }
+    .modal h2 { margin: 0 0 4px; font-size: 18px; }
+    .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+
+    .toast {
+      position: fixed; bottom: calc(96px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+      background: #0f172a; color: #fff; padding: 11px 18px; border-radius: 999px; font-size: 14px;
+      z-index: 40; opacity: 0; pointer-events: none; transition: opacity .25s; white-space: nowrap;
+    }
+    .toast.show { opacity: .96; }
+
+    .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #eef2ff; color: var(--brand-dark); }
+    .badge.uyari { background: #fef2f2; color: var(--danger); }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .hidden { display: none !important; }
+    @media (min-width: 560px) { .modal { border-radius: 20px; margin-bottom: auto; align-self: center; } .modal-back { align-items: center; } }
+  </style>
+</head>
+<body>
+  <header>
+    <button class="back" id="btn-back">‹ Geri</button>
+    <h1 id="header-title">📒 Cari Hesap Defteri</h1>
+    <p id="header-sub">Müşteri · kiracı · borç-alacak takibi</p>
+  </header>
+
+  <main>
+    <!-- ÖZET -->
+    <section id="view-ozet" class="view active">
+      <div class="card">
+        <div class="big-total"><small>Toplam alacağım (cariler bana borçlu)</small><span id="ozet-alacak" class="value pos">₺0,00</span></div>
+        <div class="kart-bakiye" style="border-top:none;padding-top:10px;margin-top:6px">
+          <span class="lbl">Toplam borcum (ben carilere borçlu)</span>
+          <span class="val neg" id="ozet-borc" style="font-size:18px">₺0,00</span>
+        </div>
+        <div class="ozet-btns">
+          <button class="btn" id="btn-cari-ekle">+ Yeni Cari</button>
+          <button class="btn secondary" id="btn-islem-ekle">+ İşlem</button>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="stat"><div class="label">Cari sayısı</div><div class="value" id="ozet-cari-adet">0</div></div>
+        <div class="stat"><div class="label">Vadesi geçen borç</div><div class="value neg" id="ozet-vade">₺0,00</div></div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h2>En yüksek bakiyeli cariler</h2>
+        <div id="ozet-bars"><div class="empty">Henüz cari yok.</div></div>
+      </div>
+    </section>
+
+    <!-- CARİLER -->
+    <section id="view-cari" class="view">
+      <div class="search">
+        <input type="search" id="cari-ara" placeholder="🔍 Cari ara (ad, kod, grup)" />
+      </div>
+      <div class="filters" style="grid-template-columns:1fr">
+        <div>
+          <label for="f-grup">Grup</label>
+          <select id="f-grup"></select>
+        </div>
+      </div>
+      <div class="card">
+        <h2><span id="cari-baslik">Cariler</span></h2>
+        <div id="cari-liste"></div>
+      </div>
+    </section>
+
+    <!-- CARİ DETAY (Cari Hesap Kartı) -->
+    <section id="view-detay" class="view">
+      <div class="card">
+        <div class="kart-head">
+          <div class="dot" id="detay-ikon">🧾</div>
+          <div class="mid">
+            <div class="ad" id="detay-ad">—</div>
+            <div class="meta" id="detay-meta"></div>
+          </div>
+          <div class="acts">
+            <button class="icon-btn" id="detay-duzenle" aria-label="Düzenle">✏️</button>
+            <button class="icon-btn" id="detay-sil" aria-label="Sil">🗑️</button>
+          </div>
+        </div>
+        <div class="kart-iletisim" id="detay-iletisim"></div>
+        <div class="kart-bakiye">
+          <span class="lbl">Güncel bakiye</span>
+          <span class="val" id="detay-bakiye">₺0,00</span>
+        </div>
+      </div>
+
+      <div class="seg seg-2" id="detay-seg">
+        <button type="button" data-sub="genel" class="active">Hareketler</button>
+        <button type="button" data-sub="aylik">Aylık</button>
+      </div>
+
+      <!-- Hareketler alt sekmesi -->
+      <div id="detay-genel">
+        <div class="grid2" style="margin-bottom:14px">
+          <div class="stat"><div class="label">Toplam borç</div><div class="value borc" id="detay-t-borc">₺0,00</div></div>
+          <div class="stat"><div class="label">Toplam alacak</div><div class="value alacak" id="detay-t-alacak">₺0,00</div></div>
+        </div>
+        <div class="card">
+          <h2><span id="detay-hareket-adet">0 hareket</span></h2>
+          <div id="detay-hareketler"></div>
+        </div>
+      </div>
+
+      <!-- Aylık alt sekmesi -->
+      <div id="detay-aylik" class="hidden">
+        <div class="card">
+          <div class="yil-sec">
+            <span class="lbl" style="font-weight:600;color:var(--muted)">Yıl</span>
+            <select id="detay-yil"></select>
+            <span class="sp"></span>
+          </div>
+          <div class="aylik-wrap">
+            <table class="aylik">
+              <thead>
+                <tr>
+                  <th class="ay">Aylar</th>
+                  <th class="borc">Borç</th>
+                  <th class="alacak">Alacak</th>
+                  <th class="bakiye">Bakiye</th>
+                </tr>
+              </thead>
+              <tbody id="aylik-govde"></tbody>
+              <tfoot id="aylik-toplam"></tfoot>
+            </table>
+          </div>
+          <p class="hint">BB = Borç bakiyesi (cari size borçlu) · AB = Alacak bakiyesi (siz cariye borçlusunuz)</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- RAPORLAR -->
+    <section id="view-rapor" class="view">
+      <div class="card">
+        <div class="seg seg-4" id="periyot-seg">
+          <button type="button" data-p="gun">Günlük</button>
+          <button type="button" data-p="hafta">Haftalık</button>
+          <button type="button" data-p="ay" class="active">Aylık</button>
+          <button type="button" data-p="yil">Yıllık</button>
+        </div>
+        <label for="r-ay">Dönem</label>
+        <select id="r-ay" style="margin-bottom:14px"></select>
+        <div class="grid2" style="margin-bottom:14px">
+          <div class="stat"><div class="label">Dönem borç</div><div class="value borc" id="r-borc">₺0,00</div></div>
+          <div class="stat"><div class="label">Dönem alacak</div><div class="value alacak" id="r-alacak">₺0,00</div></div>
+        </div>
+        <h2>Kategori kırılımı</h2>
+        <div id="r-bars"><div class="empty">Veri yok.</div></div>
+      </div>
+      <div class="card">
+        <h2 id="r-trend-baslik">Aylık değişim (son 6 ay)</h2>
+        <div id="r-trend"><div class="empty">Veri yok.</div></div>
+      </div>
+    </section>
+
+    <!-- AYARLAR -->
+    <section id="view-ayar" class="view">
+      <div class="card">
+        <h2>Veri yedekleme</h2>
+        <p class="hint" style="margin-top:0">Verileriniz yalnızca bu cihazda saklanır. Telefon ve bilgisayar arasında taşımak için yedek dosyasını dışa aktarıp diğer cihazda içeri aktarın.</p>
+        <div class="btn-grid" style="margin-top:12px">
+          <button class="btn secondary" id="btn-csv">📊 Excel / CSV dışa aktar</button>
+          <button class="btn secondary" id="btn-json-out">💾 Yedek dosyası (JSON) indir</button>
+          <button class="btn secondary" id="btn-json-in">📂 Yedekten geri yükle</button>
+          <input type="file" id="file-json" accept=".json,application/json" hidden />
+        </div>
+      </div>
+      <div class="card">
+        <h2>Cari grupları</h2>
+        <div id="grup-liste"></div>
+        <label for="grup-yeni">Yeni grup ekle</label>
+        <div style="display:flex;gap:8px">
+          <input type="text" id="grup-yeni" placeholder="Örn. Bayi" />
+          <button class="btn row-2" id="btn-grup-ekle" style="width:auto;padding:0 18px">Ekle</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>İşlem kategorileri</h2>
+        <div id="kat-liste"></div>
+        <label for="kat-yeni">Yeni kategori ekle</label>
+        <div style="display:flex;gap:8px">
+          <select id="kat-tip" style="width:auto;flex:none">
+            <option value="borc">Borç</option>
+            <option value="alacak">Alacak</option>
+          </select>
+          <input type="text" id="kat-yeni" placeholder="Örn. Komisyon" />
+          <button class="btn row-2" id="btn-kat-ekle" style="width:auto;padding:0 18px">Ekle</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Tehlikeli bölge</h2>
+        <button class="btn danger" id="btn-temizle">🗑️ Tüm verileri sil</button>
+      </div>
+      <p class="hint" style="text-align:center">Cari Hesap Defteri · çevrimdışı çalışır · v1</p>
+    </section>
+  </main>
+
+  <button class="fab" id="fab" aria-label="Ekle">+</button>
+
+  <nav class="tabs">
+    <button data-view="ozet" class="active"><span class="ico">📊</span>Özet</button>
+    <button data-view="cari"><span class="ico">👥</span>Cariler</button>
+    <button data-view="rapor"><span class="ico">📈</span>Raporlar</button>
+    <button data-view="ayar"><span class="ico">⚙️</span>Ayarlar</button>
+  </nav>
+
+  <!-- Cari ekle/düzenle modal -->
+  <div class="modal-back" id="modal-cari-back">
+    <div class="modal" role="dialog" aria-modal="true">
+      <h2 id="modal-cari-baslik">Yeni Cari</h2>
+      <form id="form-cari">
+        <input type="hidden" id="c-id" />
+        <label for="c-ad">Cari adı *</label>
+        <input type="text" id="c-ad" placeholder="Örn. Ahmet Yılmaz / TEK TEKS. SAN." required />
+        <div style="display:flex;gap:10px">
+          <div style="flex:1">
+            <label for="c-kod">Cari kodu</label>
+            <input type="text" id="c-kod" placeholder="C-001" />
+          </div>
+          <div style="flex:1">
+            <label for="c-grup">Grup</label>
+            <select id="c-grup"></select>
+          </div>
+        </div>
+        <label for="c-telefon">Telefon (isteğe bağlı)</label>
+        <input type="tel" id="c-telefon" inputmode="tel" placeholder="0__ ___ __ __" />
+        <label for="c-adres">Adres (isteğe bağlı)</label>
+        <textarea id="c-adres" placeholder="Açık adres"></textarea>
+        <label for="c-aciklama">Açıklama / anlaşma notu (isteğe bağlı)</label>
+        <textarea id="c-aciklama" placeholder="Örn. aylık kira 12.000 ₺, her ayın 5'i"></textarea>
+        <div class="modal-actions">
+          <button type="button" class="btn secondary" id="btn-cari-iptal">İptal</button>
+          <button type="submit" class="btn">Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- İşlem ekle/düzenle modal -->
+  <div class="modal-back" id="modal-islem-back">
+    <div class="modal" role="dialog" aria-modal="true">
+      <h2 id="modal-islem-baslik">İşlem Ekle</h2>
+      <form id="form-islem">
+        <input type="hidden" id="i-id" />
+        <input type="hidden" id="i-tip" value="borc" />
+        <div class="seg" id="tip-seg">
+          <button type="button" data-tip="borc" class="active">− Borç (cari borçlandı)</button>
+          <button type="button" data-tip="alacak">+ Alacak (tahsilat)</button>
+        </div>
+        <div id="i-cari-wrap">
+          <label for="i-cari">Cari</label>
+          <select id="i-cari"></select>
+        </div>
+        <label for="i-tutar">Tutar (₺)</label>
+        <input type="number" id="i-tutar" inputmode="decimal" step="0.01" min="0" placeholder="0,00" required />
+        <label for="i-kategori">Kategori</label>
+        <select id="i-kategori" required></select>
+        <label for="i-tarih">Tarih</label>
+        <input type="date" id="i-tarih" required />
+        <div id="i-vade-wrap">
+          <label for="i-vade">Vade / son ödeme tarihi (isteğe bağlı)</label>
+          <input type="date" id="i-vade" />
+        </div>
+        <label for="i-aciklama">Açıklama (isteğe bağlı)</label>
+        <textarea id="i-aciklama" placeholder="Örn. Mayıs ayı kirası"></textarea>
+        <div class="modal-actions">
+          <button type="button" class="btn secondary" id="btn-islem-iptal">İptal</button>
+          <button type="submit" class="btn">Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
